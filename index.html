@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <title>WasteLink Nexus AI — Smart Waste Scanner</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.15.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #000000;
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .phone {
+      max-width: 400px;
+      width: 100%;
+      height: 780px;
+      background: #000000;
+      border-radius: 48px;
+      box-shadow: 0 25px 45px rgba(0, 0, 0, 0.8), 0 0 0 8px rgba(46, 204, 113, 0.15);
+      overflow-y: auto;
+      overflow-x: hidden;
+      position: relative;
+      border: 1px solid #2ecc71;
+      scrollbar-width: thin;
+    }
+    .phone::-webkit-scrollbar { width: 4px; }
+    .phone::-webkit-scrollbar-track { background: #1a1a1a; border-radius: 10px; }
+    .phone::-webkit-scrollbar-thumb { background: #2ecc71; border-radius: 10px; }
+    .glass-card {
+      background: rgba(20, 20, 20, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(46, 204, 113, 0.4);
+      border-radius: 32px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .content { padding: 20px 18px 90px 18px; }
+    .logo-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      background: rgba(10, 10, 10, 0.95);
+      border-radius: 60px;
+      padding: 10px 18px;
+      border: 1px solid rgba(46, 204, 113, 0.5);
+    }
+    .logo-icon {
+      background: linear-gradient(135deg, #1d8f4e, #2ecc71);
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #000000;
+      box-shadow: 0 0 12px rgba(46,204,113,0.6);
+    }
+    .logo-text { text-align: right; }
+    .logo-text .wn { font-size: 10px; letter-spacing: 2px; color: #2ecc71; font-weight: 600; }
+    .logo-text .brand { font-size: 18px; font-weight: 800; color: #ffffff; line-height: 1.2; }
+    .logo-text .tagline { font-size: 7px; color: #aaaaaa; }
+    .bottom-nav {
+      position: sticky;
+      bottom: 12px;
+      left: 0;
+      right: 0;
+      margin: 0 16px 16px 16px;
+      background: rgba(10, 10, 10, 0.95);
+      border-radius: 40px;
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 12px;
+      border: 1px solid rgba(46, 204, 113, 0.5);
+      z-index: 20;
+    }
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: transparent;
+      border: none;
+      font-size: 11px;
+      color: #cccccc;
+      gap: 4px;
+      font-weight: 500;
+      cursor: pointer;
+      opacity: 0.7;
+      transition: 0.2s;
+    }
+    .nav-item i { font-size: 20px; color: #cccccc; }
+    .nav-item.active { opacity: 1; color: #2ecc71; }
+    .nav-item.active i { color: #2ecc71; }
+    h2 { font-size: 20px; font-weight: 700; color: #ffffff; margin-bottom: 12px; }
+    h3 { font-size: 16px; font-weight: 600; color: #2ecc71; }
+    .btn-primary {
+      background: linear-gradient(105deg, #1d8f4e, #2ecc71);
+      border: none;
+      padding: 16px 20px;
+      border-radius: 60px;
+      font-weight: 700;
+      font-size: 16px;
+      color: #000000;
+      width: 100%;
+      cursor: pointer;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .btn-secondary {
+      background: rgba(30,30,30,0.9);
+      border: 1px solid #2ecc71;
+      padding: 16px 20px;
+      border-radius: 60px;
+      color: #ffffff;
+      font-weight: 600;
+      width: 100%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .scanner-area {
+      background: rgba(20, 20, 20, 0.9);
+      border-radius: 32px;
+      padding: 40px 24px;
+      text-align: center;
+      border: 2px dashed #2ecc71;
+      margin-bottom: 20px;
+    }
+    .scan-icon { font-size: 60px; color: #2ecc71; margin-bottom: 16px; display: block; }
+    .stat-grid { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; }
+    .stat-card { background: rgba(30, 30, 30, 0.8); border-radius: 28px; padding: 12px; text-align: center; flex: 1; color: #ffffff; }
+    .impact-number { font-size: 28px; font-weight: 800; color: #2ecc71; }
+    .score-circle { width: 110px; height: 110px; border-radius: 50%; background: conic-gradient(#2ecc71 0deg 288deg, #1a4d2e 288deg 360deg); display: flex; align-items: center; justify-content: center; margin: 0 auto; }
+    .score-inner { width: 90px; height: 90px; background: #000000; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .score-inner span { color: #ffffff; }
+    .green-text { color: #2ecc71; font-weight: 600; }
+    .education-cards { display: flex; flex-direction: column; gap: 12px; }
+    .edu-item { background: rgba(30, 30, 30, 0.8); border-left: 5px solid #2ecc71; border-radius: 24px; padding: 12px 18px; color: #ffffff; }
+    .badge { background: rgba(46, 204, 113, 0.2); border-radius: 30px; padding: 8px 16px; font-size: 13px; display: inline-block; color: #2ecc71; }
+    .loading-spinner { text-align: center; padding: 20px; color: #2ecc71; }
+    hr { border-color: #2e5a3a; margin: 12px 0; }
+    .preview-img { max-width: 100%; border-radius: 20px; margin-top: 12px; border: 2px solid #2ecc71; }
+    .hidden-input { display: none; }
+    .instruction-text {
+      background: rgba(46, 204, 113, 0.1);
+      padding: 12px;
+      border-radius: 16px;
+      margin-top: 16px;
+      font-size: 12px;
+      color: #aaaaaa;
+      text-align: left;
+    }
+    .success-msg {
+      background: #1d4a2a;
+      padding: 12px;
+      border-radius: 16px;
+      text-align: center;
+      color: #2ecc71;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+<div class="phone" id="appRoot">
+  <div class="content" id="mainContent"></div>
+  <div class="bottom-nav" id="bottomNav">
+    <button class="nav-item" data-nav="home"><i class="fas fa-home"></i><span>Home</span></button>
+    <button class="nav-item" data-nav="scan"><i class="fas fa-camera"></i><span>Scan</span></button>
+    <button class="nav-item" data-nav="score"><i class="fas fa-chart-line"></i><span>WasteScore</span></button>
+    <button class="nav-item" data-nav="weekly"><i class="fas fa-calendar-week"></i><span>Weekly</span></button>
+    <button class="nav-item" data-nav="learn"><i class="fas fa-leaf"></i><span>Learn</span></button>
+  </div>
+</div>
+
+<script>
+  // GLOBAL STATE
+  let wasteSessions = [];
+  let currentView = "home";
+  let mobileNetModel = null;
+  let modelLoading = false;
+
+  function renderLogoHeader() {
+    return `
+      <div class="logo-header">
+        <div class="logo-icon"><span>WN</span></div>
+        <div class="logo-text">
+          <div class="wn">WASTE LINK</div>
+          <div class="brand">NEXUS</div>
+          <div class="tagline">when you throw, Wastelink Nexus knows</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function getCurrentWeekData() {
+    const now = new Date();
+    const weekStart = new Date(now);
+    weekStart.setDate(now.getDate() - now.getDay());
+    return wasteSessions.filter(s => new Date(s.dateStr) >= weekStart);
+  }
+
+  function computeWasteScore() {
+    let totalScans = wasteSessions.length;
+    if (totalScans === 0) return 5.2;
+    let ecoPoints = wasteSessions.reduce((acc, s) => acc + (s.pointsAdded || 5), 0);
+    let base = Math.min(10, 2 + (ecoPoints / 55) * 8);
+    return Math.round(base * 10) / 10;
+  }
+
+  function getImpactStats() {
+    let totalCO2 = wasteSessions.reduce((acc, s) => acc + (s.co2Saved || 0), 0);
+    let itemsRecycled = wasteSessions.length;
+    let wasteReducedKg = itemsRecycled * 0.85;
+    return { totalCO2, itemsRecycled, wasteReducedKg };
+  }
+
+  function mapLabelToWaste(label) {
+    label = label.toLowerCase();
+    if (label.includes('bottle') || label.includes('plastic') || label.includes('bag') || label.includes('container') || label.includes('wrap') || label.includes('cup') || label.includes('packaging')) {
+      return { type: 'plastic', suggestion: '♻️ Rinse and dry. Discard in dry waste bin.\n✅ Recyclable plastic (PET/PP).\n❌ Never burn or litter.\n🔄 Give to kabadiwala for recycling.\n🌍 Reduces ocean pollution.', co2: 0.45, points: 7 };
+    }
+    if (label.includes('banana') || label.includes('apple') || label.includes('fruit') || label.includes('food') || label.includes('orange') || label.includes('vegetable') || label.includes('peel') || label.includes('bread') || label.includes('rice') || label.includes('meal')) {
+      return { type: 'food waste', suggestion: '🌱 Put in wet waste bin for composting.\n🥕 Ideal for home composting or biogas.\n🚫 Remove plastic stickers before disposal.\n💚 Reduces methane emissions.\n🌿 Turn into nutrient-rich manure.', co2: 0.9, points: 8 };
+    }
+    if (label.includes('paper') || label.includes('newspaper') || label.includes('book') || label.includes('cardboard') || label.includes('document') || label.includes('magazine') || label.includes('box') || label.includes('envelope')) {
+      return { type: 'paper', suggestion: '📄 Recycle if clean & dry.\n✂️ Remove tape/staples.\n♻️ Shredded paper can be composted.\n📦 Flatten cardboard boxes.\n🌳 Saves trees and energy.', co2: 0.3, points: 6 };
+    }
+    if (label.includes('phone') || label.includes('electronic') || label.includes('computer') || label.includes('battery') || label.includes('circuit') || label.includes('charger') || label.includes('laptop') || label.includes('keyboard') || label.includes('mouse') || label.includes('cable')) {
+      return { type: 'e-waste', suggestion: '⚠️ DO NOT mix with regular waste!\n🔋 Find nearest e-waste collection center.\n🛠️ Repair shops can reuse parts.\n💰 Precious metals can be recovered.\n🌍 Prevents toxic soil contamination.', co2: 1.2, points: 9 };
+    }
+    if (label.includes('battery') || label.includes('chemical') || label.includes('paint') || label.includes('pesticide') || label.includes('medicine') || label.includes('syringe') || label.includes('ink')) {
+      return { type: 'hazardous', suggestion: '❗ Hazardous material! Store separately.\n☣️ Contact municipal hazardous waste facility.\n🚫 Never throw in drain or bin.\n🧪 Use proper PPE if handling.\n🌎 Protects groundwater.', co2: 1.5, points: 10 };
+    }
+    return { type: 'recyclable', suggestion: '♻️ Clean and sort into recyclables.\n🥫 Metal/glass infinitely recyclable.\n🧴 Remove lids for better sorting.\n🏭 Supports circular economy.\n📉 Reduces landfill burden.', co2: 0.6, points: 7 };
+  }
+
+  async function classifyImageElement(imageElement) {
+    if (!mobileNetModel) await loadModel();
+    if (!mobileNetModel) return { type: 'recyclable', suggestion: 'AI loading, please retry...', co2: 0.5, points: 5 };
+    try {
+      const predictions = await mobileNetModel.classify(imageElement);
+      if (predictions && predictions.length > 0) return mapLabelToWaste(predictions[0].className);
+    } catch(e) { console.error(e); }
+    return { type: 'recyclable', suggestion: 'Please try a clearer image of the waste item.', co2: 0.5, points: 5 };
+  }
+
+  function addScanResult(type, suggestion, co2Value, pointsVal, itemLabel) {
+    wasteSessions.unshift({
+      type: type, dateStr: new Date().toISOString(),
+      co2Saved: co2Value, pointsAdded: pointsVal, itemName: itemLabel || type
+    });
+    if (wasteSessions.length > 40) wasteSessions.pop();
+    renderCurrentView();
+  }
+
+  async function loadModel() {
+    if (mobileNetModel) return mobileNetModel;
+    if (modelLoading) return;
+    modelLoading = true;
+    try {
+      mobileNetModel = await mobilenet.load();
+      modelLoading = false;
+      return mobileNetModel;
+    } catch(err) { modelLoading = false; return null; }
+  }
+
+  async function handleImageUpload(file) {
+    if (!file) return;
+    
+    const resultDiv = document.getElementById('scanResultArea');
+    if (resultDiv) {
+      resultDiv.innerHTML = `<div class="loading-spinner"><i class="fas fa-spinner fa-pulse fa-2x"></i><p>AI analyzing waste image...</p></div>`;
+    }
+    
+    const img = new Image();
+    const imageUrl = URL.createObjectURL(file);
+    img.src = imageUrl;
+    await new Promise(resolve => { img.onload = resolve; });
+    await loadModel();
+    const { type, suggestion, co2, points } = await classifyImageElement(img);
+    URL.revokeObjectURL(imageUrl);
+    
+    const displaySuggest = suggestion.replace(/\n/g, '<br>');
+    const previewUrl = URL.createObjectURL(file);
+    
+    if (resultDiv) {
+      resultDiv.innerHTML = `
+        <div class="glass-card" style="border-left: 6px solid #2ecc71; margin-top: 12px;">
+          <div style="display:flex; gap:10px; align-items:center; margin-bottom:12px">
+            <i class="fas fa-microchip" style="font-size:28px; color:#2ecc71"></i>
+            <div><strong style="font-size:20px; color:#ffffff">${type.toUpperCase()}</strong><br><span class="green-text">AI Identified</span></div>
+          </div>
+          <img src="${previewUrl}" class="preview-img">
+          <div style="background:#1a1a1a; border-radius:24px; padding:14px; margin-top:12px;">
+            <i class="fas fa-recycle" style="color:#2ecc71"></i> <strong style="color:#ffffff">Smart Disposal Guide</strong><br><span style="color:#ffffff; font-size:14px; line-height:1.6">${displaySuggest}</span>
+          </div>
+          <div class="stat-grid" style="margin-top:12px">
+            <div class="stat-card"><span style="color:#ffffff">🌍 CO₂ saved: ${co2} kg</span></div>
+            <div class="stat-card"><span style="color:#ffffff">🏅 +${points} WasteScore points</span></div>
+          </div>
+          <button id="confirmScanBtn" class="btn-primary" style="margin-top:12px;">✓ Log This Disposal</button>
+        </div>
+      `;
+      document.getElementById('confirmScanBtn')?.addEventListener('click', () => {
+        addScanResult(type, suggestion, co2, points, "waste_item");
+        if (resultDiv) {
+          resultDiv.innerHTML = `<div class="success-msg">✅ Waste logged successfully! Take another photo to continue.</div>`;
+        }
+      });
+    }
+  }
+
+  // Render Views
+  function renderHome() {
+    const stats = getImpactStats();
+    const score = computeWasteScore();
+    return `
+      ${renderLogoHeader()}
+      <div class="glass-card">
+        <div style="display:flex; justify-content:space-between"><h3 style="color:#2ecc71">🌱 Your Impact</h3><i class="fas fa-chart-line" style="color:#2ecc71"></i></div>
+        <div class="stat-grid">
+          <div class="stat-card"><span class="impact-number">${stats.wasteReducedKg.toFixed(1)}</span><br>kg waste reduced</div>
+          <div class="stat-card"><span class="impact-number">${stats.totalCO2.toFixed(0)}</span><br>kg CO₂ saved</div>
+          <div class="stat-card"><span class="impact-number">${stats.itemsRecycled}</span><br>items scanned</div>
+        </div>
+      </div>
+      <div class="glass-card">
+        <div style="display:flex; gap:12px; align-items:center"><i class="fas fa-camera" style="font-size:44px; color:#2ecc71"></i><div><strong style="font-size:18px; color:#ffffff">AI Camera Scanner</strong><br><span style="color:#aaaaaa">Take photo of any waste item</span></div></div>
+        <button id="homeScanBtn" class="btn-primary" style="margin-top:12px"><i class="fas fa-camera"></i> Open Scanner</button>
+      </div>
+      <div class="glass-card">
+        <h3 style="color:#2ecc71">💡 Today's Eco Tip</h3>
+        <p style="color:#ffffff">E-waste contains valuable metals! Never throw batteries in regular bins — find an e-waste recycler near you.</p>
+        <div class="score-circle" style="width:70px;height:70px;margin-top:10px"><div class="score-inner" style="width:55px;height:55px"><span style="font-size:22px;font-weight:800">${score}</span><span style="font-size:10px">/10</span></div></div>
+      </div>
+    `;
+  }
+
+  function renderScanView() {
+    return `
+      ${renderLogoHeader()}
+      <h2><i class="fas fa-camera-retro"></i> AI Waste Scanner</h2>
+      <div id="scannerViewContainer">
+        <div class="scanner-area">
+          <i class="fas fa-recycle scan-icon"></i>
+          <h3 style="color:#2ecc71; margin-bottom:16px">Scan Any Waste Item</h3>
+          
+          <!-- FIXED: Using multiple input types to ensure camera opens on ALL Android devices -->
+          <input type="file" id="cameraInput1" accept="image/jpeg,image/png,image/jpg" capture="environment" style="display:none">
+          <button id="cameraBtn1" class="btn-primary">
+            <i class="fas fa-camera"></i> 📷 Take Photo (Camera)
+          </button>
+          
+          <button id="galleryBtn" class="btn-secondary">
+            <i class="fas fa-image"></i> 🖼️ Choose from Gallery
+          </button>
+          <input type="file" id="galleryInput" accept="image/*" style="display:none">
+          
+          <div class="instruction-text">
+            <i class="fas fa-info-circle"></i> <strong>How it works:</strong><br>
+            1. Tap "Take Photo" - Your camera will open automatically<br>
+            2. Take a clear photo of the waste item<br>
+            3. AI will identify it and show proper disposal method<br><br>
+            📌 <strong>Works with:</strong> Plastic bottles, food waste, paper, e-waste, batteries, glass, and more!
+          </div>
+        </div>
+        <div id="scanResultArea">
+          <p class="badge" style="text-align:center; display:block; padding:12px;">📸 Tap "Take Photo" above to scan your waste item</p>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderWasteScore() {
+    let score = computeWasteScore();
+    let stats = getImpactStats();
+    let totalPoints = wasteSessions.reduce((a,b)=>a+(b.pointsAdded||0),0);
+    return `
+      ${renderLogoHeader()}
+      <h2>🏅 WasteScore™ Dashboard</h2>
+      <div class="glass-card" style="text-align:center">
+        <div class="score-circle" style="width:140px; height:140px; background:conic-gradient(#2ecc71 0deg ${score*36}deg, #1a4d2e ${score*36}deg 360deg);">
+          <div class="score-inner" style="width:110px; height:110px"><span style="font-size:42px; font-weight:800">${score}</span><span style="font-size:14px">/10</span></div>
+        </div>
+        <p class="green-text" style="margin-top:10px">${score>=8? "Eco-Warrior Champion! 🌟" : score>=6? "Green Builder 🌿" : "Keep scanning to rise"}</p>
+        <div class="stat-grid"><div class="stat-card">♻️ Total scans: ${stats.itemsRecycled}</div><div class="stat-card">🏆 Points: ${totalPoints}</div></div>
+      </div>
+      <div class="glass-card"><h3 style="color:#2ecc71">📈 Boost your WasteScore</h3><ul style="margin-left:20px; color:#ffffff"><li>✔️ Scan e-waste & hazardous items (bonus points)</li><li>✔️ Follow disposal guidance correctly</li><li>✔️ Scan at least 5 items per week</li></ul></div>
+    `;
+  }
+
+  function renderWeeklySummary() {
+    let weekData = getCurrentWeekData();
+    let weekCO2 = weekData.reduce((a,b)=>a+(b.co2Saved||0),0);
+    let avgScore = computeWasteScore();
+    let typeCount = weekData.reduce((acc,s)=>{acc[s.type]=(acc[s.type]||0)+1; return acc;},{});
+    let typeList = Object.entries(typeCount).map(([k,v])=>`${k}: ${v}`).join(', ');
+    return `
+      ${renderLogoHeader()}
+      <h2>📆 Weekly Eco Report</h2>
+      <div class="glass-card">
+        <p><i class="fas fa-chart-simple" style="color:#2ecc71"></i> <strong>This week's impact</strong></p>
+        <div class="stat-grid"><div class="stat-card">📸 Scans: ${weekData.length}</div><div class="stat-card">🌿 CO₂ saved: ${weekCO2.toFixed(1)} kg</div></div>
+        <div class="stat-grid"><div class="stat-card">📊 WasteScore: ${avgScore}/10</div><div class="stat-card">🗑️ Reduced: ${(weekData.length*0.85).toFixed(1)} kg</div></div>
+        <hr><p><strong>Items breakdown:</strong> ${typeList || 'No scans this week'}</p>
+        <p style="color:#2ecc71"><i class="fas fa-leaf"></i> You've prevented ${(weekCO2*2.2).toFixed(1)} kg of methane potential!</p>
+        <button id="resetMockBtn" class="btn-secondary" style="margin-top:12px;">Reset Demo Data</button>
+      </div>
+    `;
+  }
+
+  function renderEducation() {
+    return `
+      ${renderLogoHeader()}
+      <h2>📘 Waste Education Hub</h2>
+      <div class="education-cards">
+        <div class="edu-item"><i class="fas fa-trash-alt" style="color:#2ecc71"></i> <strong>Segregation 101</strong><br>Wet waste (kitchen) → compost. Dry waste (plastic/paper) → recycle. Hazardous → separate drop-off.</div>
+        <div class="edu-item"><i class="fas fa-apple-alt" style="color:#2ecc71"></i> <strong>Composting at Home</strong><br>Mix food scraps with dry leaves in a pot. In 45 days, you get nutrient-rich manure for plants!</div>
+        <div class="edu-item"><i class="fas fa-plastic" style="color:#2ecc71"></i> <strong>Plastic Pollution</strong><br>India generates 3.4 million tonnes of plastic waste yearly. Refuse single-use plastics, carry your own bag.</div>
+        <div class="edu-item"><i class="fas fa-battery-full" style="color:#2ecc71"></i> <strong>E-waste Danger</strong><br>1 phone battery can pollute 60,000 liters of water. Always recycle electronics at authorized centers.</div>
+        <div class="edu-item"><i class="fas fa-leaf" style="color:#2ecc71"></i> <strong>Sustainability Challenge</strong><br>Start a 2-bin system at home. Join weekly 'Zero Waste Wednesday' with your family.</div>
+      </div>
+    `;
+  }
+
+  async function renderCurrentView(forcedView) {
+    if (forcedView) currentView = forcedView;
+    const container = document.getElementById('mainContent');
+    let html = '';
+    if (currentView === 'home') html = renderHome();
+    else if (currentView === 'scan') html = renderScanView();
+    else if (currentView === 'score') html = renderWasteScore();
+    else if (currentView === 'weekly') html = renderWeeklySummary();
+    else if (currentView === 'learn') html = renderEducation();
+    container.innerHTML = html;
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      const navVal = btn.getAttribute('data-nav');
+      const active = (navVal === 'home' && currentView === 'home') ||
+                     (navVal === 'scan' && currentView === 'scan') ||
+                     (navVal === 'score' && currentView === 'score') ||
+                     (navVal === 'weekly' && currentView === 'weekly') ||
+                     (navVal === 'learn' && currentView === 'learn');
+      if (active) btn.classList.add('active');
+      else btn.classList.remove('active');
+    });
+
+    if (currentView === 'scan') {
+      await loadModel();
+      
+      // Camera button 1
+      const cameraBtn1 = document.getElementById('cameraBtn1');
+      const cameraInput1 = document.getElementById('cameraInput1');
+      if (cameraBtn1 && cameraInput1) {
+        cameraBtn1.onclick = () => cameraInput1.click();
+        cameraInput1.onchange = (e) => {
+          if (e.target.files && e.target.files[0]) handleImageUpload(e.target.files[0]);
+          cameraInput1.value = '';
+        };
+      }
+      
+      // Gallery button
+      const galleryBtn = document.getElementById('galleryBtn');
+      const galleryInput = document.getElementById('galleryInput');
+      if (galleryBtn && galleryInput) {
+        galleryBtn.onclick = () => galleryInput.click();
+        galleryInput.onchange = (e) => {
+          if (e.target.files && e.target.files[0]) handleImageUpload(e.target.files[0]);
+          galleryInput.value = '';
+        };
+      }
+    }
+    
+    if (currentView === 'home') {
+      const homeScan = document.getElementById('homeScanBtn');
+      if (homeScan) homeScan.onclick = () => renderCurrentView('scan');
+    }
+    
+    if (currentView === 'weekly') {
+      const resetBtn = document.getElementById('resetMockBtn');
+      if (resetBtn) resetBtn.onclick = () => { wasteSessions = []; renderCurrentView('weekly'); };
+    }
+  }
+
+  document.getElementById('bottomNav').addEventListener('click', (e) => {
+    const target = e.target.closest('.nav-item');
+    if (target) {
+      const navTo = target.getAttribute('data-nav');
+      if (navTo === 'home') renderCurrentView('home');
+      else if (navTo === 'scan') renderCurrentView('scan');
+      else if (navTo === 'score') renderCurrentView('score');
+      else if (navTo === 'weekly') renderCurrentView('weekly');
+      else if (navTo === 'learn') renderCurrentView('learn');
+    }
+  });
+
+  loadModel();
+  renderCurrentView('home');
+</script>
+</body>
+</html>
